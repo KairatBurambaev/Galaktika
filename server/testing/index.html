@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Н.Н. Павлова, Л.Г. Руденко. Экспресс-диагностика в детском саду</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="scene scene-sun"></div>
+    <div class="scene scene-cloud scene-cloud-one"></div>
+    <div class="scene scene-cloud scene-cloud-two"></div>
+    <div class="scene scene-pencil"></div>
+
+    <header class="hero">
+      <div class="hero__content">
+        <p class="eyebrow">Детский сад Галактика</p>
+        <h1>Н.Н. Павлова, Л.Г. Руденко. ЭКСПРЕСС-ДИАГНОСТИКА. В ДЕТСКОМ САДУ.</h1>
+        <p class="hero__text">
+          Методика для детей 6-7 лет. Выберите вариант ответа в каждом субтесте. После выбора сразу появится
+          интерпретация, итоговые баллы и текстовое заключение пересчитаются автоматически.
+        </p>
+        <div class="top-actions">
+          <a class="secondary-button nav-button" href="/">К базе детей</a>
+        </div>
+      </div>
+      <section class="summary" aria-live="polite">
+        <p class="summary__label">Итоговый результат</p>
+        <div class="summary__score"><span id="totalScore">0</span>/24</div>
+        <p id="overallLevel" class="summary__level">Ответьте на субтесты 2-13</p>
+        <div class="summary__progress" aria-hidden="true">
+          <span id="progressHigh" class="summary__bar summary__bar--high"></span>
+          <span id="progressMedium" class="summary__bar summary__bar--medium"></span>
+          <span id="progressLow" class="summary__bar summary__bar--low"></span>
+        </div>
+        <div class="summary__percents">
+          <span>Высокий: <b id="percentHigh">0%</b></span>
+          <span>Средний: <b id="percentMedium">0%</b></span>
+          <span>Низкий: <b id="percentLow">0%</b></span>
+        </div>
+        <p id="answeredCount" class="summary__answered">Выбрано: 0 из 12 оцениваемых</p>
+      </section>
+    </header>
+
+    <main class="page">
+      <section class="student-card card">
+        <div class="panel-header">
+          <span class="section-icon">ФИО</span>
+          <div>
+            <p class="panel-kicker">Данные обследования</p>
+            <h2>Сведения о ребенке</h2>
+            <p>Эти данные будут указаны в печатном заключении.</p>
+          </div>
+        </div>
+        <div id="testModeNotice" class="mode-notice" hidden></div>
+
+        <div class="field-grid">
+          <label class="field field-wide">
+            <span>ФИО ребенка</span>
+            <input id="childName" type="text" autocomplete="name" placeholder="Например: Иванов Артем Сергеевич" />
+          </label>
+          <label class="field">
+            <span>Возраст, полных лет</span>
+            <input id="childAge" type="number" min="0" max="18" step="1" placeholder="Например: 6" />
+          </label>
+          <label class="field">
+            <span>Дата тестирования</span>
+            <input id="testDate" type="date" />
+          </label>
+        </div>
+      </section>
+
+      <section class="intro card">
+        <h2>Оценка результатов</h2>
+        <div class="scale">
+          <span><b>Высокий уровень</b> - 20-24 балла</span>
+          <span><b>Средний уровень</b> - 12-19 баллов</span>
+          <span><b>Низкий уровень</b> - 0-11 баллов</span>
+        </div>
+        <p>
+          Субтест 1 «Лесенка» показывает уровень самооценки и не входит в общую
+          сумму баллов. Подсчет начинается со второго субтеста.
+        </p>
+      </section>
+
+      <section id="testList" class="test-list" aria-label="Список субтестов"></section>
+
+      <section class="final card" aria-live="polite">
+        <div class="panel-header">
+          <span class="section-icon section-icon-green">Итог</span>
+          <div>
+            <p class="panel-kicker">Печатное заключение</p>
+            <h2>Текстовое заключение</h2>
+            <p>Формируется на основании выбранных ответов.</p>
+          </div>
+        </div>
+        <div class="report-meta">
+          <span>Методика: <b id="printMethodAge">для детей 6-7 лет</b></span>
+          <span>Дата тестирования: <b id="printDate">не указана</b></span>
+          <span>ФИО ребенка: <b id="printName">не указано</b></span>
+          <span>Возраст: <b id="printAge">не указан</b></span>
+        </div>
+        <div id="finalText" class="conclusion">
+          Для финального вывода выберите ответы во всех оцениваемых субтестах.
+        </div>
+        <div class="actions">
+          <button id="resetButton" class="secondary-button" type="button">Сбросить ответы</button>
+          <button id="saveResultButton" class="primary-button" type="button">Сохранить результат</button>
+          <button class="primary-button" type="button" onclick="window.print()">Распечатать результат</button>
+        </div>
+        <div id="saveStatus" class="save-status" role="status"></div>
+      </section>
+
+      <section class="appendix card">
+        <div class="panel-header">
+          <span class="section-icon section-icon-blue">Прил.</span>
+          <div>
+            <p class="panel-kicker">Краткие ответы</p>
+            <h2>Приложение к заключению</h2>
+            <p>Краткая таблица выбранных ответов для печати на втором листе.</p>
+          </div>
+        </div>
+        <div id="answerAppendix" class="answer-appendix"></div>
+      </section>
+    </main>
+
+    <section id="printReport" class="print-report" aria-hidden="true">
+      <section class="print-page print-page-main">
+        <p class="print-kicker">Детский сад Галактика</p>
+        <h1>Психологическое заключение</h1>
+        <div class="print-meta">
+          <span>Дата тестирования: <b id="printPageDate">не указана</b></span>
+          <span>ФИО ребенка: <b id="printPageName">не указано</b></span>
+          <span>Возраст: <b id="printPageAge">не указан</b></span>
+        </div>
+        <div class="print-scorebox">
+          <span>Методика: <b id="printPageMethodAge">для детей 6-7 лет</b></span>
+          <span>Итоговый балл: <b id="printPageScore">0/24</b></span>
+          <span>Уровень: <b id="printPageLevel">не определен</b></span>
+          <span>Соотношение: <b id="printPagePercents">0% / 0% / 0%</b></span>
+        </div>
+        <div id="printMainConclusion" class="print-conclusion"></div>
+      </section>
+
+      <section class="print-page print-page-appendix">
+        <p class="print-kicker">Приложение</p>
+        <h2>Кратко расписанные ответы</h2>
+        <div class="print-meta print-meta-compact">
+          <span>ФИО: <b id="appendixPageName">не указано</b></span>
+          <span>Дата: <b id="appendixPageDate">не указана</b></span>
+        </div>
+        <div id="printAnswerAppendix" class="print-answer-appendix"></div>
+      </section>
+    </section>
+
+    <script src="app.js"></script>
+  </body>
+</html>

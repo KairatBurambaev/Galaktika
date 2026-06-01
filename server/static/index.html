@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Детский сад Галактика - психологическая диагностика детей</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="scene scene-sun"></div>
+  <div class="scene scene-cloud scene-cloud-one"></div>
+  <div class="scene scene-cloud scene-cloud-two"></div>
+  <div class="scene scene-pencil"></div>
+
+  <main class="page">
+    <section class="hero panel-board">
+      <div class="hero-copy">
+        <p class="eyebrow">Детский сад Галактика</p>
+        <h1>Психологическая диагностика детей</h1>
+        <p class="hero-text">Теплая база для психолога детского сада: дети, группы и диагностика в одном месте.</p>
+        <div class="hero-actions">
+          <span class="hero-note">Тестирование открывается из карточки ребенка.</span>
+        </div>
+      </div>
+      <div class="hero-stats">
+        <article class="stat-card stat-total">
+          <span>Всего детей</span>
+          <strong id="childrenCount">0</strong>
+        </article>
+        <button class="stat-card stat-groups" type="button" id="groupsStatBtn">
+          <span>Всего групп</span>
+          <strong id="activeGroupsCount">0</strong>
+        </button>
+      </div>
+    </section>
+
+    <section class="workspace">
+      <div class="left-stack">
+        <form id="childForm" class="panel-board child-form">
+          <input id="editingId" type="hidden">
+          <div class="panel-header">
+            <span class="section-icon">AБВ</span>
+            <div>
+              <p class="panel-kicker" id="formModeLabel" hidden></p>
+              <h2 id="formTitle">Добавить ребенка</h2>
+              <p>Если нужной группы нет, нажмите карточку “Групп в базе”.</p>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>ФИО ребенка</span>
+            <input id="fullName" name="full_name" type="text" autocomplete="name" placeholder="Например: Иванов Артем Сергеевич" required>
+          </label>
+
+          <div class="field-grid">
+            <label class="field">
+              <span>Дата рождения</span>
+              <input id="birthDate" name="birth_date" type="date" required>
+            </label>
+
+            <label class="field">
+              <span>Название группы</span>
+              <select id="groupId" name="group_id" required></select>
+            </label>
+          </div>
+
+          <label class="field">
+            <span>Категория ребенка</span>
+            <select id="category" name="category" required>
+              <option value="">Выберите категорию</option>
+              <option value="Норма">Норма</option>
+              <option value="ОВЗ">ОВЗ</option>
+              <option value="Наблюдение">Наблюдение</option>
+            </select>
+          </label>
+
+          <div class="form-actions">
+            <button class="primary-btn" id="submitBtn" type="submit">Создать ребенка</button>
+            <button class="ghost-btn" id="cancelEditBtn" type="button" hidden>Отменить</button>
+          </div>
+          <div id="formMessage" class="message" role="status"></div>
+        </form>
+
+        <section id="selectedGroupStats" class="panel-board selected-group-stats" hidden></section>
+      </div>
+
+      <section class="panel-board database-panel">
+        <div class="panel-header database-header">
+          <span class="section-icon section-icon-green">БД</span>
+          <div>
+            <h2>Карточки детей</h2>
+            <p>Ищите, фильтруйте, редактируйте и удаляйте записи.</p>
+          </div>
+        </div>
+
+        <div class="controls">
+          <label class="field control-field">
+            <span>Поиск</span>
+            <input id="searchInput" type="search" placeholder="ФИО, категория или группа">
+            <small class="field-help">Можно искать по ФИО ребенка, категории, названию группы, этапу или году выпуска.</small>
+          </label>
+          <label class="field control-field">
+            <span>Название группы</span>
+            <select id="groupFilter"></select>
+          </label>
+          <label class="field control-field">
+            <span>Этап</span>
+            <select id="stageFilter"></select>
+          </label>
+          <label class="field control-field">
+            <span>Категория</span>
+            <select id="categoryFilter">
+              <option value="">Все категории</option>
+              <option value="норма">Норма</option>
+              <option value="овз">ОВЗ</option>
+              <option value="наблюдение">Наблюдение</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="group-stats" id="groupStats"></div>
+
+        <div id="childrenCards" class="children-grid"></div>
+        <div id="emptyState" class="empty-state">
+          <strong>Пока нет карточек</strong>
+          <span>Создайте группу и добавьте первого ребенка.</span>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div class="modal" id="groupsModal" hidden>
+    <div class="modal-backdrop" data-close-groups></div>
+    <section class="modal-card panel-board" role="dialog" aria-modal="true" aria-labelledby="groupsModalTitle">
+      <div class="modal-header">
+        <div>
+          <p class="panel-kicker">Групп в базе</p>
+          <h2 id="groupsModalTitle">Управление группами</h2>
+          <p>Выберите группу, измените название или удалите ее с переводом детей.</p>
+        </div>
+        <button class="modal-close" id="closeGroupsModal" type="button">Закрыть</button>
+      </div>
+
+      <div id="groupsManagerEmpty" class="empty-mini" hidden>Группы еще не созданы.</div>
+
+      <form id="groupForm" class="modal-section compact-section">
+        <h3>Новая группа</h3>
+        <div class="field-grid">
+          <label class="field">
+            <span>Название</span>
+            <input id="groupTitle" name="name" type="text" placeholder="Например: Солнышко" required>
+          </label>
+          <label class="field">
+            <span>Текущий этап</span>
+            <select id="groupRank" name="rank" required></select>
+          </label>
+        </div>
+        <button class="secondary-wide-btn" type="submit">Создать группу</button>
+        <div id="groupMessage" class="message" role="status"></div>
+      </form>
+
+      <div id="groupsManagerContent">
+        <label class="field">
+          <span>Выберите группу</span>
+          <select id="manageGroupSelect"></select>
+        </label>
+
+        <div class="managed-children" id="managedGroupChildren"></div>
+
+        <form id="manageGroupForm" class="modal-section">
+          <h3>Редактировать группу</h3>
+          <div class="field-grid">
+            <label class="field">
+              <span>Название группы</span>
+              <input id="manageGroupName" name="name" type="text" required>
+            </label>
+            <label class="field">
+              <span>Текущий этап</span>
+              <select id="manageGroupRank" name="rank" required></select>
+            </label>
+          </div>
+          <button class="primary-btn" type="submit">Сохранить группу</button>
+        </form>
+
+        <div class="modal-section delete-section">
+          <h3>Удалить группу</h3>
+          <p>Для каждого ребенка выберите новую группу или “Выпустился”.</p>
+          <div id="deleteChildActions" class="delete-child-actions"></div>
+
+          <button class="small-btn danger-btn" id="deleteGroupBtn" type="button">Удалить группу</button>
+        </div>
+      </div>
+
+      <div id="manageGroupMessage" class="message" role="status"></div>
+    </section>
+  </div>
+
+  <div class="modal" id="childActionModal" hidden>
+    <div class="modal-backdrop" data-close-child-actions></div>
+    <section class="modal-card child-action-card panel-board" role="dialog" aria-modal="true" aria-labelledby="childActionTitle">
+      <div class="modal-header">
+        <div>
+          <p class="panel-kicker">Действия с ребенком</p>
+          <h2 id="childActionTitle">Перевод или выпуск</h2>
+          <p id="childActionSubtitle"></p>
+        </div>
+        <button class="modal-close" id="closeChildActionModal" type="button">Закрыть</button>
+      </div>
+
+      <label class="field">
+        <span>Перевести в группу</span>
+        <select id="actionGroupSelect"></select>
+      </label>
+
+      <label class="field" id="actionGraduationYearField" hidden>
+        <span>Год выпуска</span>
+        <select id="actionGraduationYear" disabled></select>
+      </label>
+
+      <div class="modal-actions">
+        <button class="primary-btn" id="transferChildBtn" type="button">Перевести</button>
+        <button class="secondary-wide-btn" id="graduateChildBtn" type="button">Выпустился</button>
+      </div>
+      <div id="childActionMessage" class="message" role="status"></div>
+    </section>
+  </div>
+
+  <div class="modal" id="confirmModal" hidden>
+    <div class="modal-backdrop" data-confirm-cancel></div>
+    <section class="modal-card confirm-card panel-board" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+      <div class="modal-header">
+        <div>
+          <h2 id="confirmTitle">Подтвердите действие</h2>
+          <p id="confirmText"></p>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button class="ghost-btn" id="confirmCancelBtn" type="button">Отмена</button>
+        <button class="primary-btn" id="confirmOkBtn" type="button">Подтвердить</button>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

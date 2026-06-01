@@ -1,3 +1,14 @@
+const TEST_NAME = "Н.Н. Павлова, Л.Г. Руденко. ЭКСПРЕСС-ДИАГНОСТИКА. В ДЕТСКОМ САДУ.";
+const TEST_METHOD_AGE = "для детей 6-7 лет";
+
+const appState = {
+  childId: null,
+  resultId: null,
+  readonly: false,
+  currentSummary: null,
+  methodAge: TEST_METHOD_AGE,
+};
+
 const subtests = [
   {
     id: 1,
@@ -402,13 +413,18 @@ const progressMedium = document.querySelector("#progressMedium");
 const progressLow = document.querySelector("#progressLow");
 const finalText = document.querySelector("#finalText");
 const resetButton = document.querySelector("#resetButton");
+const saveResultButton = document.querySelector("#saveResultButton");
+const saveStatus = document.querySelector("#saveStatus");
+const testModeNotice = document.querySelector("#testModeNotice");
 const childNameInput = document.querySelector("#childName");
 const childAgeInput = document.querySelector("#childAge");
 const testDateInput = document.querySelector("#testDate");
+const printMethodAge = document.querySelector("#printMethodAge");
 const printDate = document.querySelector("#printDate");
 const printName = document.querySelector("#printName");
 const printAge = document.querySelector("#printAge");
 const answerAppendix = document.querySelector("#answerAppendix");
+const printPageMethodAge = document.querySelector("#printPageMethodAge");
 const printPageDate = document.querySelector("#printPageDate");
 const printPageName = document.querySelector("#printPageName");
 const printPageAge = document.querySelector("#printPageAge");
@@ -544,6 +560,8 @@ function renderLadder(subtest) {
 }
 
 function selectAnswer(subtestId, optionKey) {
+  if (appState.readonly) return;
+
   const subtest = subtests.find((item) => item.id === subtestId);
   const option = subtest.options.find((item) => item.key === optionKey);
   answers.set(subtestId, option);
@@ -552,6 +570,8 @@ function selectAnswer(subtestId, optionKey) {
 }
 
 function selectLadderStep(step) {
+  if (appState.readonly) return;
+
   const subtest = subtests.find((item) => item.id === 1);
   const optionKey = getLadderOptionKey(step);
   const option = subtest.options.find((item) => item.key === optionKey);
@@ -660,10 +680,12 @@ function updateSummary() {
     selfEsteem: answers.get(1),
     answerRows: getAnswerRows(),
   };
+  appState.currentSummary = summary;
 
   renderConclusion(summary);
   renderAppendix(summary);
   renderPrintReport(summary);
+  updateSaveButton();
 }
 
 function getPercent(count, total) {
@@ -830,10 +852,13 @@ function renderAnswerTable(container, rows, compact) {
   thead.append(headerRow);
 
   const tbody = document.createElement("tbody");
+  const labels = ["№", "Субтест", "Выбор", "Балл", "Краткий результат"];
+
   rows.forEach((row) => {
     const tr = document.createElement("tr");
-    [row.number, row.title, row.selected, row.points, row.result].forEach((value) => {
+    [row.number, row.title, row.selected, row.points, row.result].forEach((value, index) => {
       const cell = document.createElement("td");
+      cell.dataset.label = labels[index];
       cell.textContent = value;
       tr.append(cell);
     });
@@ -929,14 +954,190 @@ function createParagraph(text) {
   return paragraph;
 }
 
+async function requestJson(url, options) {
+  const response = await fetch(url, options);
+  const contentType = response.headers.get("content-type") || "";
+  const text = await response.text();
+  const data = text && contentType.includes("application/json") ? JSON.parse(text) : null;
+
+  if (!response.ok) {
+    const detail = Array.isArray(data?.detail)
+      ? "Проверьте заполнение полей"
+      : (typeof data?.detail === "string" ? data.detail : "Не удалось выполнить действие");
+    throw new Error(detail);
+  }
+
+  return data;
+}
+
+function setSaveStatus(text, type = "") {
+  saveStatus.textContent = text;
+  saveStatus.className = `save-status ${type}`.trim();
+}
+
+function getAgeNumber() {
+  const age = Number(childAgeInput.value);
+  if (!Number.isInteger(age)) return null;
+  return age;
+}
+
+function hasAllowedAge() {
+  const age = getAgeNumber();
+  return age === 6 || age === 7;
+}
+
+function isCompleteResult() {
+  return appState.currentSummary?.scoredAnswered === scoredSubtests.length;
+}
+
+function updateSaveButton() {
+  if (!saveResultButton) return;
+
+  if (appState.readonly) {
+    saveResultButton.disabled = true;
+    return;
+  }
+
+  saveResultButton.disabled = !appState.childId || !hasAllowedAge() || !isCompleteResult();
+}
+
+function updateModeNotice() {
+  const messages = [];
+
+  if (appState.readonly) {
+    messages.push("Открыт сохраненный результат. Редактирование отключено.");
+  } else if (!appState.childId) {
+    messages.push("Чтобы сохранить результат, откройте диагностику из карточки ребенка 6-7 лет.");
+  } else if (!hasAllowedAge()) {
+    messages.push("Сохранение результата доступно только для детей 6-7 лет.");
+  }
+
+  testModeNotice.hidden = messages.length === 0;
+  testModeNotice.textContent = messages.join(" ");
+  updateSaveButton();
+}
+
+function setReadonlyMode(readonly) {
+  appState.readonly = readonly;
+  childNameInput.disabled = readonly;
+  childAgeInput.disabled = readonly;
+  testDateInput.disabled = readonly;
+  resetButton.disabled = readonly;
+  document.querySelectorAll(".option-button, .ladder-step").forEach((button) => {
+    button.disabled = readonly;
+  });
+  updateModeNotice();
+}
+
+function getAnswerPayload() {
+  return subtests.map((subtest) => {
+    const answer = answers.get(subtest.id);
+    return {
+      subtest_id: subtest.id,
+      title: subtest.title,
+      domain: subtest.domain,
+      scored: subtest.scored,
+      option_key: answer?.key || null,
+      selected_text: answer ? getSelectedAnswerText(subtest, answer) : "не выбран",
+      score: subtest.scored && answer ? answer.score : null,
+      level: answer?.level || null,
+      result: answer?.result || "",
+      step: answer?.step || null,
+      text: answer?.text || "",
+    };
+  });
+}
+
+async function saveResult() {
+  if (appState.readonly) return;
+  updateSaveButton();
+
+  if (saveResultButton.disabled) {
+    if (!appState.childId) {
+      setSaveStatus("Откройте диагностику из карточки ребенка, чтобы сохранить результат.", "error");
+    } else if (!hasAllowedAge()) {
+      setSaveStatus("Сохранение доступно только для детей 6-7 лет.", "error");
+    } else {
+      setSaveStatus("Выберите ответы во всех оцениваемых субтестах.", "error");
+    }
+    return;
+  }
+
+  const summary = appState.currentSummary;
+  const payload = {
+    child_id: appState.childId,
+    test_date: testDateInput.value,
+    total_score: summary.score,
+    overall_level: getOverallLevel(summary.score, summary.scoredAnswered),
+    high_percent: summary.highPercent,
+    medium_percent: summary.mediumPercent,
+    low_percent: summary.lowPercent,
+    answers: getAnswerPayload(),
+    conclusion_text: finalText.innerText.trim(),
+    test_name: TEST_NAME,
+    method_age: TEST_METHOD_AGE,
+  };
+
+  try {
+    saveResultButton.disabled = true;
+    setSaveStatus("Сохраняю результат...", "");
+    const result = await requestJson("/api/test-results", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    appState.resultId = result.id;
+    appState.methodAge = result.method_age || TEST_METHOD_AGE;
+    childNameInput.value = result.child_name;
+    childAgeInput.value = String(result.child_age);
+    testDateInput.value = result.test_date;
+    updateSummary();
+    setSaveStatus("Результат сохранен. Теперь он открыт только для просмотра.", "success");
+    setReadonlyMode(true);
+  } catch (error) {
+    setSaveStatus(error.message, "error");
+    updateSaveButton();
+  }
+}
+
+async function loadSavedResult(resultId) {
+  const result = await requestJson(`/api/test-results/${resultId}`);
+  appState.childId = result.child_id;
+  appState.resultId = result.id;
+  appState.methodAge = result.method_age || TEST_METHOD_AGE;
+  childNameInput.value = result.child_name;
+  childAgeInput.value = String(result.child_age);
+  testDateInput.value = result.test_date;
+
+  answers.clear();
+  result.answers.forEach((savedAnswer) => {
+    const subtest = subtests.find((item) => item.id === savedAnswer.subtest_id);
+    const option = subtest?.options.find((item) => item.key === savedAnswer.option_key);
+    if (!subtest || !option) return;
+
+    answers.set(subtest.id, {
+      ...option,
+      step: savedAnswer.step,
+      selectedText: savedAnswer.selected_text,
+    });
+  });
+
+  answers.forEach((answer, subtestId) => updateCard(subtestId, answer));
+  updateSummary();
+  setReadonlyMode(true);
+  setSaveStatus("Открыт сохраненный результат тестирования.", "success");
+}
+
 function updateReportMeta() {
   const date = formatDate(testDateInput.value);
   const name = getChildName();
   const age = getAgeText();
 
+  printMethodAge.textContent = appState.methodAge;
   printDate.textContent = date;
   printName.textContent = name;
   printAge.textContent = age;
+  printPageMethodAge.textContent = appState.methodAge;
   printPageDate.textContent = date;
   printPageName.textContent = name;
   printPageAge.textContent = age;
@@ -991,6 +1192,36 @@ function getTodayValue() {
   return local.toISOString().slice(0, 10);
 }
 
+function applyPrefillFromQuery() {
+  const params = new URLSearchParams(window.location.search);
+  const childId = Number(params.get("child_id"));
+  const resultId = Number(params.get("result_id"));
+  const name = params.get("name");
+  const age = params.get("age");
+  const date = params.get("date");
+
+  if (Number.isInteger(childId) && childId > 0) {
+    appState.childId = childId;
+  }
+
+  if (Number.isInteger(resultId) && resultId > 0) {
+    appState.resultId = resultId;
+  }
+
+  if (name) childNameInput.value = name;
+
+  const ageNumber = Number(age);
+  if (age && Number.isInteger(ageNumber) && ageNumber >= 0 && ageNumber <= 18) {
+    childAgeInput.value = String(ageNumber);
+  }
+
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    testDateInput.value = date;
+  }
+
+  updateModeNotice();
+}
+
 function formatPoints(score) {
   if (score === 0) return "0 баллов";
   if (score === 1) return "1 балл";
@@ -998,6 +1229,8 @@ function formatPoints(score) {
 }
 
 function resetAnswers() {
+  if (appState.readonly) return;
+
   answers.clear();
 
   document.querySelectorAll(".option-button").forEach((button) => {
@@ -1018,10 +1251,32 @@ function resetAnswers() {
   updateSummary();
 }
 
-renderTests();
-testDateInput.value = getTodayValue();
-updateSummary();
-resetButton.addEventListener("click", resetAnswers);
-childNameInput.addEventListener("input", updateSummary);
-childAgeInput.addEventListener("input", updateSummary);
-testDateInput.addEventListener("change", updateSummary);
+async function init() {
+  renderTests();
+  testDateInput.value = getTodayValue();
+  applyPrefillFromQuery();
+
+  resetButton.addEventListener("click", resetAnswers);
+  saveResultButton.addEventListener("click", saveResult);
+  childNameInput.addEventListener("input", () => {
+    updateSummary();
+    updateModeNotice();
+  });
+  childAgeInput.addEventListener("input", () => {
+    updateSummary();
+    updateModeNotice();
+  });
+  testDateInput.addEventListener("change", updateSummary);
+
+  if (appState.resultId) {
+    await loadSavedResult(appState.resultId);
+    return;
+  }
+
+  updateSummary();
+  updateModeNotice();
+}
+
+init().catch((error) => {
+  setSaveStatus(error.message, "error");
+});
