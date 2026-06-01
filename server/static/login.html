@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Вход - Детский сад Галактика</title>
+  <link rel="stylesheet" href="/static/login.css?v=20260602-auth">
+  <script src="/static/login.js?v=20260602-auth" defer></script>
+</head>
+<body>
+  <main class="login-page">
+    <section class="login-card">
+      <p class="eyebrow">Детский сад Галактика</p>
+      <h1>Вход в психологическую диагностику</h1>
+      <p class="login-text">Введите логин, пароль и сведения об ответственном сотруднике, который ведет записи и хранит письменные согласия.</p>
+
+      <form id="loginForm" class="login-form">
+        <label class="field">
+          <span>Логин</span>
+          <input id="usernameInput" name="username" type="text" autocomplete="username" required autofocus>
+        </label>
+
+        <label class="field">
+          <span>Пароль</span>
+          <input id="passwordInput" name="password" type="password" autocomplete="current-password" required>
+        </label>
+
+        <h2 class="form-section-title">Ответственное лицо</h2>
+
+        <label class="field">
+          <span>ФИО ответственного лица</span>
+          <input id="responsibleNameInput" name="responsible_name" type="text" autocomplete="name" placeholder="Например: Иванова Мария Сергеевна" required>
+        </label>
+
+        <label class="field">
+          <span>Должность</span>
+          <input id="responsiblePositionInput" name="responsible_position" type="text" placeholder="Например: педагог-психолог" required>
+        </label>
+
+        <label class="privacy-check">
+          <input id="writtenConsentConfirmed" name="written_consent_confirmed" type="checkbox" required>
+          <span>Подтверждаю, что ответственное лицо имеет и хранит письменное согласие законного представителя ребенка на обработку персональных данных.</span>
+        </label>
+
+        <label class="privacy-check">
+          <input id="privacyAccepted" name="privacy_accepted" type="checkbox" required>
+          <span>Я ознакомлен(а) и согласен(на) с <a href="/privacy.html" target="_blank" rel="noopener">политикой конфиденциальности</a>.</span>
+        </label>
+
+        <button class="login-button" type="submit">Войти</button>
+        <div id="loginMessage" class="login-message" role="status"></div>
+      </form>
+    </section>
+  </main>
+</body>
+</html>

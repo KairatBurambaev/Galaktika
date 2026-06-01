@@ -61,6 +61,7 @@ const confirmTitle = document.querySelector("#confirmTitle");
 const confirmText = document.querySelector("#confirmText");
 const confirmCancelBtn = document.querySelector("#confirmCancelBtn");
 const confirmOkBtn = document.querySelector("#confirmOkBtn");
+const logoutBtn = document.querySelector("#logoutBtn");
 
 function formatDate(value) {
   return new Intl.DateTimeFormat("ru-RU").format(new Date(`${value}T00:00:00`));
@@ -133,7 +134,7 @@ function testUrl(child) {
 }
 
 function canStartTesting(child) {
-  return child.age_years === 6 || child.age_years === 7;
+  return child.age_years >= 5 && child.age_years <= 7;
 }
 
 function testResultsForChild(childId) {
@@ -155,6 +156,10 @@ async function requestJson(url, options) {
   const data = text && contentType.includes("application/json") ? JSON.parse(text) : null;
 
   if (!response.ok) {
+    if (response.status === 401) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      window.location.href = `/login?next=${next}`;
+    }
     const detail = Array.isArray(data?.detail)
       ? "Проверьте заполнение полей"
       : (typeof data?.detail === "string" ? data.detail : "Не удалось выполнить действие");
@@ -840,6 +845,12 @@ childActionModal.addEventListener("click", (event) => {
   if (event.target.matches("[data-close-child-actions]")) closeChildActions();
 });
 if (refreshBtn) refreshBtn.addEventListener("click", refreshData);
+if (logoutBtn) {
+  logoutBtn.addEventListener("click", async () => {
+    await fetch("/api/logout", { method: "POST" });
+    window.location.href = "/login";
+  });
+}
 searchInput.addEventListener("input", renderChildren);
 groupFilter.addEventListener("change", renderChildren);
 stageFilter.addEventListener("change", renderChildren);

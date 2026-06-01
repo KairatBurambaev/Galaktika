@@ -1,12 +1,16 @@
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 from datetime import date
 from pathlib import Path
 from typing import Any, Optional
+from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -20,6 +24,14 @@ TEST_SITE_DIR = Path(os.getenv("CHILDREN_TEST_SITE_DIR") or DEFAULT_TEST_SITE_DI
 OLD_TEST_NAME = "Павлова, Л.Г. Руденко. ЭКСПРЕСС-ДИАГНОСТИКА. В ДЕТСКОМ САДУ. (для детей 6-7 лет)"
 TEST_NAME = "Н.Н. Павлова, Л.Г. Руденко. ЭКСПРЕСС-ДИАГНОСТИКА. В ДЕТСКОМ САДУ."
 TEST_METHOD_AGE = "для детей 6-7 лет"
+AUTH_COOKIE_NAME = "galaktika_auth"
+PRIVACY_COOKIE_NAME = "galaktika_privacy_accepted"
+AUTH_USERNAME = os.getenv("GALAKTIKA_AUTH_USERNAME", "галактика")
+AUTH_PASSWORD = os.getenv("GALAKTIKA_AUTH_PASSWORD", "515")
+AUTH_SECRET = os.getenv("GALAKTIKA_AUTH_SECRET", f"{AUTH_USERNAME}:{AUTH_PASSWORD}:{DB_PATH}")
+AUTH_COOKIE_MAX_AGE = 60 * 60 * 24 * 30
+PUBLIC_PATHS = {"/login", "/privacy.html", "/api/login", "/api/logout"}
+PUBLIC_STATIC_PATHS = {"/static/login.css", "/static/login.js"}
 CHILD_CATEGORIES = {
     "норма": "Норма",
     "овз": "ОВЗ",
@@ -37,6 +49,56 @@ MAX_GROUP_RANK = max(GROUP_RANKS)
 
 
 app = FastAPI(title="Детский сад Галактика - психологическая диагностика детей")
+
+
+def auth_cookie_value() -> str:
+    signature = hmac.new(AUTH_SECRET.encode("utf-8"), b"authenticated", hashlib.sha256).hexdigest()
+    return f"v1.{signature}"
+
+
+def compare_text(actual: str, expected: str, *, casefold: bool = False) -> bool:
+    if casefold:
+        actual = actual.casefold()
+        expected = expected.casefold()
+    return secrets.compare_digest(actual.encode("utf-8"), expected.encode("utf-8"))
+
+
+def is_authenticated_request(request: Request) -> bool:
+    token = request.cookies.get(AUTH_COOKIE_NAME) or ""
+    return secrets.compare_digest(token, auth_cookie_value())
+
+
+def is_public_path(path: str) -> bool:
+    return path in PUBLIC_PATHS or path in PUBLIC_STATIC_PATHS
+
+
+def login_url_for(request: Request) -> str:
+    next_url = request.url.path
+    if request.url.query:
+        next_url = f"{next_url}?{request.url.query}"
+    return f"/login?next={quote(next_url, safe='')}"
+
+
+def add_no_store_headers(response: Response) -> Response:
+    response.headers["Cache-Control"] = "no-store, max-age=0"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["Expires"] = "0"
+    return response
+
+
+@app.middleware("http")
+async def require_auth_and_prevent_stale_browser_cache(request: Request, call_next):
+    path = request.url.path
+    if request.method == "OPTIONS" or is_public_path(path) or is_authenticated_request(request):
+        response = await call_next(request)
+        return add_no_store_headers(response)
+
+    if path.startswith("/api/"):
+        return add_no_store_headers(JSONResponse({"detail": "Требуется авторизация"}, status_code=401))
+
+    return add_no_store_headers(RedirectResponse(url=login_url_for(request), status_code=302))
+
+
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 if TEST_SITE_DIR.exists():
     app.mount("/testing", StaticFiles(directory=TEST_SITE_DIR, html=True), name="testing")
@@ -49,6 +111,22 @@ class GroupCreate(BaseModel):
     @field_validator("name", mode="before")
     @classmethod
     def strip_name(cls, value):
+        if isinstance(value, str):
+            return value.strip()
+        return value
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(default="", max_length=120)
+    password: str = Field(default="", max_length=200)
+    responsible_name: str = Field(default="", max_length=200)
+    responsible_position: str = Field(default="", max_length=200)
+    written_consent_confirmed: bool = False
+    privacy_accepted: bool = False
+
+    @field_validator("username", "password", "responsible_name", "responsible_position", mode="before")
+    @classmethod
+    def strip_login_text(cls, value):
         if isinstance(value, str):
             return value.strip()
         return value
@@ -520,6 +598,60 @@ def index():
     return FileResponse(BASE_DIR / "static" / "index.html")
 
 
+@app.get("/login")
+def login_page():
+    return FileResponse(BASE_DIR / "static" / "login.html")
+
+
+@app.get("/privacy.html")
+def privacy_page():
+    return FileResponse(BASE_DIR / "privacy.html")
+
+
+@app.post("/api/login")
+def login(request: LoginRequest, response: Response):
+    if not compare_text(request.username, AUTH_USERNAME, casefold=True) or not compare_text(request.password, AUTH_PASSWORD):
+        raise HTTPException(status_code=401, detail="Неверный логин или пароль")
+    if not request.responsible_name:
+        raise HTTPException(status_code=400, detail="Введите ФИО ответственного лица")
+    if not request.responsible_position:
+        raise HTTPException(status_code=400, detail="Введите должность ответственного лица")
+    if not request.written_consent_confirmed:
+        raise HTTPException(status_code=400, detail="Подтвердите наличие письменного согласия законного представителя")
+    if not request.privacy_accepted:
+        raise HTTPException(status_code=400, detail="Подтвердите согласие с политикой конфиденциальности")
+
+    response.set_cookie(
+        AUTH_COOKIE_NAME,
+        auth_cookie_value(),
+        max_age=AUTH_COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+    response.set_cookie(
+        PRIVACY_COOKIE_NAME,
+        "1",
+        max_age=AUTH_COOKIE_MAX_AGE,
+        httponly=True,
+        samesite="lax",
+        path="/",
+    )
+    return {"authenticated": True}
+
+
+@app.post("/api/logout")
+def logout(response: Response):
+    response.delete_cookie(AUTH_COOKIE_NAME, path="/")
+    response.delete_cookie(PRIVACY_COOKIE_NAME, path="/")
+    return {"authenticated": False}
+
+
+@app.get("/api/auth")
+def get_auth():
+    return {"authenticated": True}
+
+
 @app.get("/api/meta")
 def get_meta():
     graduation_year = current_graduation_year()
@@ -857,8 +989,8 @@ def create_test_result(result: TestResultCreate):
             raise HTTPException(status_code=404, detail="Ребенок не найден")
 
         child_age = calculate_age_years(date.fromisoformat(child_row["birth_date"]), result.test_date)
-        if child_age not in (6, 7):
-            raise HTTPException(status_code=400, detail="Тестирование доступно только для детей 6-7 лет")
+        if child_age not in (5, 6, 7):
+            raise HTTPException(status_code=400, detail="Тестирование доступно для детей 5-7 лет")
 
         cursor = conn.execute(
             """

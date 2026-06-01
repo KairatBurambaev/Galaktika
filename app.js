@@ -435,6 +435,7 @@ const printMainConclusion = document.querySelector("#printMainConclusion");
 const printAnswerAppendix = document.querySelector("#printAnswerAppendix");
 const appendixPageName = document.querySelector("#appendixPageName");
 const appendixPageDate = document.querySelector("#appendixPageDate");
+const logoutButton = document.querySelector("#logoutButton");
 
 function renderTests() {
   subtests.forEach((subtest) => {
@@ -961,6 +962,10 @@ async function requestJson(url, options) {
   const data = text && contentType.includes("application/json") ? JSON.parse(text) : null;
 
   if (!response.ok) {
+    if (response.status === 401) {
+      const next = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+      window.location.href = `/login?next=${next}`;
+    }
     const detail = Array.isArray(data?.detail)
       ? "Проверьте заполнение полей"
       : (typeof data?.detail === "string" ? data.detail : "Не удалось выполнить действие");
@@ -983,7 +988,7 @@ function getAgeNumber() {
 
 function hasAllowedAge() {
   const age = getAgeNumber();
-  return age === 6 || age === 7;
+  return age >= 5 && age <= 7;
 }
 
 function isCompleteResult() {
@@ -1007,9 +1012,9 @@ function updateModeNotice() {
   if (appState.readonly) {
     messages.push("Открыт сохраненный результат. Редактирование отключено.");
   } else if (!appState.childId) {
-    messages.push("Чтобы сохранить результат, откройте диагностику из карточки ребенка 6-7 лет.");
+    messages.push("Чтобы сохранить результат, откройте диагностику из карточки ребенка 5-7 лет.");
   } else if (!hasAllowedAge()) {
-    messages.push("Сохранение результата доступно только для детей 6-7 лет.");
+    messages.push("Сохранение результата доступно для детей 5-7 лет.");
   }
 
   testModeNotice.hidden = messages.length === 0;
@@ -1056,7 +1061,7 @@ async function saveResult() {
     if (!appState.childId) {
       setSaveStatus("Откройте диагностику из карточки ребенка, чтобы сохранить результат.", "error");
     } else if (!hasAllowedAge()) {
-      setSaveStatus("Сохранение доступно только для детей 6-7 лет.", "error");
+      setSaveStatus("Сохранение доступно для детей 5-7 лет.", "error");
     } else {
       setSaveStatus("Выберите ответы во всех оцениваемых субтестах.", "error");
     }
@@ -1258,6 +1263,12 @@ async function init() {
 
   resetButton.addEventListener("click", resetAnswers);
   saveResultButton.addEventListener("click", saveResult);
+  if (logoutButton) {
+    logoutButton.addEventListener("click", async () => {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/login";
+    });
+  }
   childNameInput.addEventListener("input", () => {
     updateSummary();
     updateModeNotice();

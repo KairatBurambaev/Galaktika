@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Детский сад Галактика - психологическая диагностика детей</title>
-  <link rel="stylesheet" href="/static/style.css">
-  <script src="/static/app.js" defer></script>
+  <link rel="stylesheet" href="/static/style.css?v=20260601-auth">
+  <script src="/static/app.js?v=20260601-auth" defer></script>
 </head>
 <body>
   <div class="scene scene-sun"></div>
@@ -21,6 +21,8 @@
         <p class="hero-text">Теплая база для психолога детского сада: дети, группы и диагностика в одном месте.</p>
         <div class="hero-actions">
           <span class="hero-note">Тестирование открывается из карточки ребенка.</span>
+          <a class="hero-link" href="/privacy.html">Политика конфиденциальности</a>
+          <button class="hero-link hero-logout" id="logoutBtn" type="button">Выйти</button>
         </div>
       </div>
       <div class="hero-stats">
@@ -98,7 +100,6 @@
           <label class="field control-field">
             <span>Поиск</span>
             <input id="searchInput" type="search" placeholder="ФИО, категория или группа">
-            <small class="field-help">Можно искать по ФИО ребенка, категории, названию группы, этапу или году выпуска.</small>
           </label>
           <label class="field control-field">
             <span>Название группы</span>
